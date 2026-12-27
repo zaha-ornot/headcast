@@ -15,6 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import pipeline
+from .heads import NAMES
 from .media import BadVideo, probe
 from .render import CHARACTERS, IDS, ROOT, Renderer
 
@@ -51,7 +52,7 @@ def tidy():
 
 
 def portraits():
-    src = max(os.path.getmtime(os.path.join(ROOT, *p)) for p in (("headcast", "render.py"), ("assets", "radio.npz")))
+    src = max(os.path.getmtime(os.path.join(ROOT, *p)) for p in (("headcast", "render.py"), ("headcast", "heads.py"), ("headcast", "heads_gl.py"), ("assets", "radio.npz")))
     todo = [i for i in IDS if not os.path.exists(os.path.join(PIC, i + ".png")) or os.path.getmtime(os.path.join(PIC, i + ".png")) < src]
     if todo:
         r = Renderer()
@@ -117,7 +118,8 @@ def work(job):
         a = job["p"]
         job["step"] = "draw"
         stem = "".join(c for c in os.path.splitext(u["name"])[0] if c not in '<>:"/\\|?*' and ord(c) > 31).strip(" .") or "영상"
-        job["file"] = f"{stem}_라디오_{job['id'][:6]}.mp4"
+        kind = "캐릭터" if any(c in NAMES for c in job["cast"]) else "라디오"
+        job["file"] = f"{stem}_{kind}_{job['id'][:6]}.mp4"
         pipeline.render(u["path"], res, job["cast"], os.path.join(OUT, job["file"]),
                         progress=lambda v: job.update(p=a + (1 - a) * v), cancel=stop)
         job.update(state="done", p=1.0, took=round(time.time() - job["t0"], 1), people=[

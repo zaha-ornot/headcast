@@ -9,12 +9,15 @@ import cv2
 import moderngl
 import numpy as np
 
+from . import heads
+from .heads_gl import HeadPainter
 from .pixel import grid
 
 # id, name, body tint (None = the original wood), side dials
 CHARACTERS = [("radio", "우드", None, None), ("mint", "민트", (.30, .62, .52), (.75, .33, .10)),
               ("coral", "코랄", (.86, .27, .20), (.10, .14, .22)), ("white", "화이트", (.78, .78, .76), (.42, .12, .07)),
               ("navy", "네이비", (.07, .14, .32), (.62, .45, .16)), ("violet", "바이올렛", (.36, .24, .66), (.10, .30, .34))]
+CHARACTERS += [(i, n, None, None) for i, n in heads.HEADS]       # heads that change shape, see heads.py
 IDS = [c[0] for c in CHARACTERS]
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCALE = 161.0                        # model metres -> cm on a real head; hides hair and a dropped jaw
@@ -151,6 +154,7 @@ class Renderer:
         p["uWood"].value, p["uFace"].value = 1, 2
         p["uScale"].value, p["uCentre"].value, p["uPlace"].value = SCALE, CENTRE, PLACE
         self.samples = min(8, g.max_samples)
+        self.painter = None
 
     def fbo(self, w, h):
         """Buffers grow in steps of 64 and are reused, so a moving head does not reallocate each frame."""
@@ -189,16 +193,12 @@ class Renderer:
         s["uRect"].value, s["uLean"].value, s["uSink"].value = rect, float(light["dir"][0]), -15.0
         self.shadow_vao.render(moderngl.TRIANGLE_STRIP)
         g.enable(moderngl.DEPTH_TEST)
-        _, _, tint, dial = CHARACTERS[IDS.index(name)]
-        p = self.mesh
-        for n, v in {"uRect": rect, "uDist": float(np.clip(0.5 / np.tan(np.radians(25)) / pose["k"], 70, 400)),
-                     "uR": tuple(R.T.ravel()), "uKey": tuple(light["dir"]), "uKeyCol": tuple(light["key"]),
-                     "uAmb": tuple(light["amb"]), "uPaint": float(tint is not None), "uTint": tint or (1, 1, 1),
-                     "uDial": dial or (0, 0, 0)}.items():
-            p[n].value = v
-        self.wood.use(1)
-        self.face.write(pose["face"].tobytes(), alignment=1); self.face.use(2)
-        self.vao.render()
+        dist = float(np.clip(0.5 / np.tan(np.radians(25)) / pose["k"], 70, 400))
+        if name in heads.NAMES:
+            self.painter = self.painter or HeadPainter(g)
+            self.painter.draw(name, rect, dist, R, light, pose["values"], 1 / (k * ss))
+        else:
+            self._radio(name, rect, dist, R, light, pose["face"])
         g.disable(moderngl.DEPTH_TEST)
         g.copy_framebuffer(flat, big)
         out.use(); g.viewport = (0, 0, w, h)
@@ -209,6 +209,18 @@ class Renderer:
         self.res_vao.render(moderngl.TRIANGLE_STRIP)
         data = np.frombuffer(out.read(viewport=(0, 0, w, h), components=4, alignment=1), np.uint8).reshape(h, w, 4)
         return x0, y0, data
+
+    def _radio(self, name, rect, dist, R, light, face):
+        _, _, tint, dial = CHARACTERS[IDS.index(name)]
+        p = self.mesh
+        for n, v in {"uRect": rect, "uDist": dist,
+                     "uR": tuple(R.T.ravel()), "uKey": tuple(light["dir"]), "uKeyCol": tuple(light["key"]),
+                     "uAmb": tuple(light["amb"]), "uPaint": float(tint is not None), "uTint": tint or (1, 1, 1),
+                     "uDial": dial or (0, 0, 0)}.items():
+            p[n].value = v
+        self.wood.use(1)
+        self.face.write(face.tobytes(), alignment=1); self.face.use(2)
+        self.vao.render()
 
     def onto(self, fr, name, pose, light):
         W, H = fr.size
@@ -230,7 +242,7 @@ class Renderer:
         q = np.array([np.cos(a) * np.cos(b), np.cos(a) * np.sin(b), np.sin(a) * np.cos(b), -np.sin(a) * np.sin(b)])
         d = np.array([-.45, .55, .70])
         light = dict(dir=d / np.linalg.norm(d), key=np.array([1.5] * 3), amb=np.array([.75, .78, .85]))
-        x0, y0, d = self.head(size, size, name, dict(x=.47, y=.64, k=1 / 60, q=q, face=grid((0, 0), (0, 0), .5, .9, joy=True)), light, True, True)
+        x0, y0, d = self.head(size, size, name, dict(x=.47, y=.64, k=1 / 60, q=q, face=grid((0, 0), (0, 0), .5, .9, joy=True), values=heads.SAMPLE), light, True, True)
         im = np.zeros((size, size, 4), np.float32)
         im[y0:y0 + d.shape[0], x0:x0 + d.shape[1]] = d
         al = np.maximum(im[..., 3:], 1)

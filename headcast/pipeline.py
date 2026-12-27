@@ -6,6 +6,7 @@ from threading import Thread
 
 import numpy as np
 
+from . import heads
 from .faces import KEYS, analyze
 from .media import Writer, frames
 from .pixel import grid
@@ -89,12 +90,15 @@ def prepare(result):
         ref = float(np.median(np.concatenate([t["lum"][:, :2].mean(1) for t in p["tracks"]])))
         for t, n in zip(p["tracks"], np.cumsum([0] + [len(t["x"]) for t in p["tracks"]])):
             t["light"] = lighting(t, ref)
-        face = expression(*[np.concatenate([t[k] for t in p["tracks"]]) for k in ("bs", "q")])       # one resting face per person
+        bs, q = [np.concatenate([t[k] for t in p["tracks"]]) for k in ("bs", "q")]
+        face = expression(bs, q)                                                                    # one resting face per person
+        values = heads.signals(bs, q, KEYS, face)
         n = 0
         for t in p["tracks"]:
             m = len(t["x"])
             t["face"] = {k: v[n:n + m] for k, v in face.items()}
             t["face"].update(moods(t["face"], result["info"]["fps"]))
+            t["values"] = values[n:n + m]
             n += m
     return result
 
@@ -138,7 +142,7 @@ def render(path, result, cast, out, start=0.0, dur=0.0, progress=None, cancel=No
                 th.start()
             if i < n:
                 for k, name, t, j in sorted(todo[i], key=lambda x: x[0]):           # far heads first
-                    pose = dict(x=t["x"][j], y=t["y"][j], k=k, q=t["q"][j], face=pixels(t["face"], j, step))
+                    pose = dict(x=t["x"][j], y=t["y"][j], k=k, q=t["q"][j], face=pixels(t["face"], j, step), values=t["values"][j])
                     r.onto(fr, name, pose, t["light"][j])
             q.put(fr)
             if progress and i % 10 == 0:

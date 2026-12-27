@@ -15,7 +15,7 @@
 
 명령으로 쓸 때:
 ```
-.venv\Scripts\python.exe -m headcast.pipeline 영상.mp4 결과.mp4 --cast radio,mint
+.venv\Scripts\python.exe -m headcast.pipeline 영상.mp4 결과.mp4 --cast radio,goblin
 .venv\Scripts\python.exe tools\compare.py 영상.mp4 결과.mp4 비교.mp4
 ```
 
@@ -26,6 +26,8 @@
 | `headcast/faces.py` | 얼굴 찾기, 따라가기, 장면 전환, 같은 사람 묶기, 떨림 줄이기 |
 | `headcast/pixel.py` | 픽셀 표정 |
 | `headcast/render.py` | 로봇 머리를 GPU로 그려 얹기. 캐릭터 색 목록도 여기 있다 |
+| `headcast/heads.py` | 모양이 변하는 머리 네 개(도깨비, 너구리, 기계 로봇, 빛 얼굴). 표정 값에서 매 장면 모양을 계산한다. 모델 파일 없음 |
+| `headcast/heads_gl.py` | 위 머리를 GPU로 그리기. 털도 여기서 |
 | `headcast/pipeline.py` | 전체 순서, 표정 값 보정, 조명 맞추기 |
 | `headcast/server.py`, `web/index.html` | 화면 |
 | `tools/extract_robot.py` | 로봇 GLB에서 머리만 떼어 `assets/radio.npz`로 저장. 로봇 모델이 바뀌면 다시 실행 |
@@ -34,6 +36,7 @@
 ## 문서
 - `docs/사용법.md`: 화면을 보며 따라 하는 사용법
 - `docs/작업기록.md`: 아이디어부터 첫 버전까지. 블로그와 리뷰용
+- `docs/움직이는_머리.md`: 모양이 변하는 머리의 구조와 고치는 법
 - `docs/라이선스.md`: 부품과 시험 영상의 라이선스
 - `docs/images/출처.md`: 그림에 쓴 영상의 출처
 
