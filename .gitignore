@@ -1,0 +1,6 @@
+.venv/
+data/
+__pycache__/
+.claude/
+샘플/
+비교영상/

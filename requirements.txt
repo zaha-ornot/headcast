@@ -1,0 +1,8 @@
+mediapipe==1.4.0
+opencv-python==5.1.0.95
+numpy==2.5.5
+av==19.1.0
+moderngl
+fastapi==0.168.0
+uvicorn[standard]==0.56.0
+python-multipart
